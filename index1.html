@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Фишинг үү, жинхэнэ үү?</title>
+<meta name="claude:search" content="Социал инженерчлэл, фишингийг таних монгол хэл дээрх асуулт хариултын тоглоом. Тоглогч мессеж бүрийг хуурамч эсвэл жинхэнэ гэж ялгаж, ашигласан сэтгэл зүйн аргын тайлбар уншина.">
+<style>
+:root{--bg:#fde8f0;--card:#fff7fa;--ink:#3a1a2a;--mute:#7a5568;--line:#f0bcd0;--act:#c2255c;--ok:#0f7a4a;--bad:#b4232f;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#2a1420;--card:#3a1c2c;--ink:#fde8f0;--mute:#d9a9bf;--line:#6b3a52;--act:#d6336c;--ok:#4fd093;--bad:#ff7d86;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#2a1420;--card:#3a1c2c;--ink:#fde8f0;--mute:#d9a9bf;--line:#6b3a52;--act:#d6336c;--ok:#4fd093;--bad:#ff7d86;color-scheme:dark}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:24px 16px}
+h1{font-size:1.7rem;line-height:1.2}
+.msg{background:var(--card);border:1px solid var(--line);border-radius:4px 18px 18px 18px;padding:16px;overflow-wrap:anywhere}
+.from{color:var(--mute);font-size:.9rem;border-bottom:1px solid var(--line);padding-bottom:8px}
+.row{display:flex;gap:10px;margin:16px 0}
+button{flex:1;font:inherit;font-weight:600;padding:13px;border-radius:10px;border:2px solid var(--act);background:var(--act);color:#fff;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+input{width:100%;font:inherit;padding:12px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink)}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+small{color:var(--mute)}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--act);width:100%}
+.top{display:flex;justify-content:space-between;font-weight:600}
+table{width:100%;border-collapse:collapse}
+td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+tr.me{background:var(--card);font-weight:700}
+</style>
+</head>
+<body>
+<main id="app" aria-live="polite"></main>
+<script>
+// [from, text, isFake, method, explanation]
+const ALL=[
+["security@bank-mn.verify-login.example","Таны данс 10 минутын дараа хаагдана! Доорх холбоосоор орж нууц үгээ яаралтай баталгаажуулна уу.",1,"Яаруулах, айлгах","Айсан хүн бодож амжилгүй үйлддэг. Хаяг нь ч сэжигтэй байна."],
+["Сургуулийн номын сан","Сануулга: таны авсан номыг буцаах хугацаа энэ баасан гаригт дуусна. Номоо номын санд авчирч өгнө үү.",0,"Энгийн сануулга","Нууц үг, мөнгө, холбоос дээр дарахыг шаардаагүй."],
+["Үл мэдэгдэх дугаар","IT хэлтсээс байна. Сервер засварлаж байгаа тул нууц үгээ энэ дугаарт илгээгээрэй.",1,"Эрх мэдэлд итгүүлэх","Жинхэнэ IT ажилтан нууц үгийг чинь асуух ёсгүй."],
+["promo@free-gift.example","Баяр хүргэе! Та шинэ утас хожлоо. Хүргэлтийн 5000₮-ийг картаараа төлөөд аваарай.",1,"Шагналаар татах","Оролцоогүй сугалаанд хожихгүй. Зорилго нь картын мэдээлэл авах."],
+["Багш (ангийн группт)","Маргаашийн лекц 302 тоотод болно. Цаг хэвээрээ.",0,"Энгийн мэдээлэл","Таниас ямар ч мэдээлэл, үйлдэл нэхээгүй. Эргэлзвэл багшаас шууд асууж болно."],
+["no-reply@faceb00k-help.example","Таны хаягаар өөр төхөөрөмжөөс нэвтэрсэн байна. Энд дарж хамгаална уу.",1,"Анхаарал сулрахыг ашиглах","“o” үсгийн оронд тэг (0) бичсэн байна."],
+["Найзын чинь хаяг","Яаралтай 100,000₮ шилжүүлээч, утас эвдэрчихсэн, залгаж болохгүй. Энэ өөр данс руу хийгээрэй.",1,"Итгэл, өрөвдөх сэтгэл","Хаяг нь хакердуулсан байж болно. Өөр сувгаар холбогдож шалга."],
+["survey@class-form.example","Ангийнхан чинь бүгд бөглөчихлөө, ганц чи үлдлээ. Сургуулийн нэр, нууц үгээрээ нэвтэрч бөглөнө үү.",1,"Олныг дагуулах (конформизм)","Бусдаас хоцрохгүй гэсэн мэдрэмжийг ашиглаж нууц үг авах гэсэн."],
+["Сургуулийн цахим шуудан (имэйл хаяг нь сургуулийнхаа домэйнтэй таарна)","Шинэ улирлын хичээлийн хуваарь сургуулийн албан ёсны сайт дээр орлоо. Сайтаар орж харна уу.",0,"Энгийн мэдэгдэл","Нууц үг нэхээгүй, хаяг нь тогтсон домэйнтэй."],
+["Банкны апп (мэдэгдэл)","Таны картаар 2,500,000₮-ийн гүйлгээ хийгдлээ. Таны гүйлгээ биш бол 10 минутын дотор энэ линкээр орж картаа цуцлаарай.",1,"Айлгах, яаруулах","Банк линкээр орж картын мэдээлэл нэхдэггүй. Апп-аа өөрөө нээж шалга."],
+["Ажлын байрны зар (recruiter)","Та манай компанид шууд сонгогдлоо! Урьдчилгаа 30,000₮ шилжүүлбэл гэрээ илгээнэ.",1,"Шагналаар татах","Ажилд авахын тулд мөнгө нэхдэг байгууллага хуурамч."],
+["Google","Таны хаягт шинэ төхөөрөмж нэмэгдлээ. Хэрэв та биш бол бидний сайтаас нууц үгээ солино уу.",0,"Жинхэнэ мэдэгдэл (хэрэв линк google.com-д таарвал)","Эргэлзвэл линк дээр дарахгүй, хөтчөөр өөрөө google.com руу орж шалга."],
+["Ректорын тамгын газар","Бүх оюутан өнөөдөр дотор нь доорх хуудсанд нэвтэрч мэдээллээ шинэчлэх ёстой. Хэн хийгээгүй нь хөөгдөнө!",1,"Эрх мэдэл, айлгах","Айлгаж шахдаг, мөн нууц үг нэхсэн нь фишингийн шинж."]
+];
+const N=8,SEC=20,KEY='phish_scores_v1';
+const app=document.getElementById('app');
+let Q=[],i=0,score=0,right=0,name='',t0=0,timer=null,db=null,sent=false;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function shuffle(a){a=a.slice();for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]]}return a}
+try{if(window.claude&&claude.use)claude.use('db').then(d=>{db=d}).catch(()=>{})}catch(e){}
+function localScores(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return[]}}
+function saveLocal(r){try{const a=localScores();a.push(r);localStorage.setItem(KEY,JSON.stringify(a))}catch(e){}}
+async function saveScore(r){saveLocal(r);if(!db)return false;try{await db.collection('scores').doc(r.id).set(r);return true}catch(e){return false}}
+async function loadScores(){
+ if(db){try{const s=await Promise.race([db.collection('scores').orderBy('score','desc').limit(50).get(),new Promise((_,rej)=>setTimeout(rej,10000))]);return{list:s.docs.map(d=>d.data()),shared:true}}catch(e){}}
+ return{list:localScores().sort((a,b)=>b.score-a.score),shared:false}}
+function start(){app.innerHTML=`<h1>Фишинг үү, жинхэнэ үү?</h1><p>${N} мессеж ирнэ. Бүр ${SEC} секундэд хариулна. Хурдан, зөв хариулах тусам оноо өснө. Бүх жишээ зохиомол.</p><label for="nm"><b>Нэрээ оруулна уу</b></label><input id="nm" maxlength="24" autocomplete="off" value="${esc(name)}" placeholder="Жишээ: Болд"><div class="row"><button id="go">Тоглож эхлэх</button><button id="rk" style="background:transparent;color:var(--act)">Эрэмбэ харах</button></div><p id="er" class="bad"></p>`;
+ document.getElementById('go').onclick=()=>{const v=document.getElementById('nm').value.trim();if(v.length<2){document.getElementById('er').textContent='Нэрээ 2-оос дээш тэмдэгтээр бичнэ үү.';return}name=v;Q=shuffle(ALL).slice(0,N);i=0;score=0;right=0;sent=false;show()};
+ document.getElementById('rk').onclick=()=>board(null)}
+function show(){const q=Q[i];t0=Date.now();
+ app.innerHTML=`<div class="top"><span>${esc(name)}</span><span>Оноо: ${score}</span></div><p><small>Асуулт ${i+1} / ${N}</small></p><div class="bar" aria-hidden="true"><i id="tb"></i></div><div class="msg" style="margin-top:12px"><div class="from">Илгээгч: ${esc(q[0])}</div><p>${esc(q[1])}</p></div><div class="row"><button onclick="pick(1)">Фишинг</button><button onclick="pick(0)">Жинхэнэ</button></div><div id="fb"></div>`;
+ clearInterval(timer);timer=setInterval(()=>{const left=SEC-(Date.now()-t0)/1000;const b=document.getElementById('tb');if(b)b.style.width=Math.max(0,left/SEC*100)+'%';if(left<=0){pick(-1)}},100)}
+function pick(a){clearInterval(timer);const q=Q[i],used=(Date.now()-t0)/1000,r=a===q[2];let g=0;
+ if(r){right++;g=100+Math.round(Math.max(0,SEC-used)/SEC*50);score+=g}
+ const rw=app.querySelector('.row');if(rw)rw.remove();
+ const head=a===-1?'Хугацаа дууслаа.':r?`Зөв! +${g} оноо.`:'Буруу.';
+ document.getElementById('fb').innerHTML=`<h2 class="${r?'ok':'bad'}">${head} Энэ бол ${q[2]?'фишинг':'жинхэнэ мессеж'}.</h2><p><b>${esc(q[3])}.</b> ${esc(q[4])}</p><div class="row"><button onclick="next()">${i<N-1?'Дараагийн асуулт':'Дүнгээ харах'}</button></div>`}
+function next(){if(++i<N)return show();finish()}
+async function finish(){
+ const rec={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),name,score,right,total:N,at:Date.now()};
+ app.innerHTML='<p>Дүнг хадгалж байна...</p>';
+ if(!sent){sent=true;await saveScore(rec)}
+ board(rec)}
+async function board(me){
+ const {list,shared}=await loadScores();
+ const top=list.slice(0,10);
+ let rank=me?list.findIndex(x=>x.id===me.id)+1:0;
+ const rows=top.map((x,k)=>`<tr class="${me&&x.id===me.id?'me':''}"><td>${k+1}</td><td>${esc(x.name)}</td><td>${x.right}/${x.total}</td><td>${x.score}</td></tr>`).join('')||'<tr><td colspan="4">Одоогоор үр дүн алга.</td></tr>';
+ app.innerHTML=`${me?`<h1>${esc(me.name)}, та ${me.total}-аас ${me.right} зөв хариуллаа</h1><p>Нийт оноо: <b>${me.score}</b>${rank?` · Таны байр: <b>${rank}</b>`:''}</p><p>Хамгаалах дүрэм: бүү яар, илгээгчийн хаягийг шалга, нууц үгээ хэнд ч бүү өг.</p>`:'<h1>Эрэмбэ</h1>'}<h2>Шилдэг 10</h2><table><thead><tr><th>#</th><th>Нэр</th><th>Зөв</th><th>Оноо</th></tr></thead><tbody>${rows}</tbody></table><p><small>${shared?'Бүх тоглогчийн нийт эрэмбэ.':'Энэ эрэмбэд зөвхөн энэ төхөөрөмж дээр тоглосон хүмүүс харагдана.'}</small></p><div class="row"><button onclick="start()">Дахин тоглох</button></div>`}
+start();
+</script>
+</body>
+</html>
